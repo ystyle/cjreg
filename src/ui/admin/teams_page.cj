@@ -37,6 +37,7 @@ class TeamsPage <: Component {
     // 组织关联 Dialog
     var orgDialogVisible = Signal<Bool>(false)
     var orgSelect = Signal<ArrayList<String>>(ArrayList<String>())
+    var orgSelectOpen = Signal<Bool>(false)
     // 包关联 Dialog
     var pkgDialogVisible = Signal<Bool>(false)
     var pkgPick = Signal<String>("")
@@ -253,11 +254,13 @@ class TeamsPage <: Component {
             ids.add(oid.toString())
         }
         this.orgSelect.set(ids)
+        this.orgSelectOpen.set(false)
         this.orgDialogVisible.set(true)
         PatchResult.ReRender
     }
 
     func closeOrgs(ctx: ActionContext): PatchResult {
+        this.orgSelectOpen.set(false)
         this.orgDialogVisible.set(false)
         PatchResult.ReRender
     }
@@ -282,6 +285,7 @@ class TeamsPage <: Component {
         st.adminData.setTeamOrganizations(this.editingId, ids.toArray(), nowMs())
         this.msg.set("已更新团队组织关联")
         uiAudit(st, ctx, "set_team_orgs", "team#${this.editingId}", detail: "count=${ids.size}")
+        this.orgSelectOpen.set(false)
         this.orgDialogVisible.set(false)
         PatchResult.ReRender
     }
@@ -703,21 +707,14 @@ class TeamsPage <: Component {
     }
 
     func renderOrgDialog(): IComponent {
-        let orgOptions = ArrayList<IComponent>()
         let st = match (this.state) {
             case Some(x) => x
             case None => return div()
         }
-        // 无组织包选项（value=0，对齐 cjrepo NULL 语义）
-        orgOptions.add(SelectOption([text("（无组织包）")], "0"))
-        for (o in st.adminData.listOrgs()) {
-            let label = if (o.displayName.isEmpty()) { o.name } else { "${o.displayName}（${o.name}）" }
-            orgOptions.add(SelectOption([text(label)], o.id.toString()))
-        }
         let dlg = Dialog([
             div([
-                div([text("选择团队可操作的组织（含「无组织包」；可多选）")], attrs: Some(HashMap<String, String>([("class", cls("dialog-form-label"))]))),
-                Select(orgOptions.toArray()).bindMulti(this.orgSelect).multiple().placeholder("选择组织"),
+                div([text("搜索并选择团队可操作的组织（含「无组织包」；可多选）")], attrs: Some(HashMap<String, String>([("class", cls("dialog-form-label"))]))),
+                teamOrgSelect(st.adminData, this.orgSelect, this.orgSelectOpen),
             ], attrs: Some(HashMap<String, String>([("class", cls("dialog-form"))]))),
         ])
             .visible(this.orgDialogVisible)

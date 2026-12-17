@@ -252,9 +252,10 @@ public class CovTeamsRenderTest {
         @Expect(page.orgSelect.get().size, 0)
         let json = covRender(page.render())
         @Expect(json.contains("团队组织关联"), true)
-        @Expect(json.contains("选择团队可操作的组织（含「无组织包」；可多选）"), true)
+        @Expect(json.contains("搜索并选择团队可操作的组织（含「无组织包」；可多选）"), true)
         // 无选中项 → Select 收起时显示 placeholder（选项标签要展开面板才有）
         @Expect(json.contains("选择组织"), true)
+        @Expect(json.contains("is-filterable"), true)
         @Expect(json.contains("「无组织包」"), true)   // 提示行里那句含「无组织包」
 
         // 勾选 0（无组织包）与真实组织后保存

@@ -32,11 +32,13 @@ class LoginPage <: Component {
             Input().bind(this.username).placeholder("用户名").size(ComponentSize.Large).disabled()
         } else {
             Input().bind(this.username).placeholder("用户名").size(ComponentSize.Large)
+                .onKeydown(onEnter)
         }
         let passInput = if (this.busy.get()) {
             Input().bind(this.password).placeholder("密码").password().size(ComponentSize.Large).disabled()
         } else {
-            Input().bind(this.password).placeholder("密码").password().size(ComponentSize.Large).on("keydown", onEnter)
+            Input().bind(this.password).placeholder("密码").password().size(ComponentSize.Large)
+                .onKeydown(onEnter)
         }
         let loginBtn = if (this.busy.get()) {
             Button([text("登录中...")]).kind(ButtonKind.Primary).size(ButtonSize.Large).disabled()
@@ -72,7 +74,7 @@ class LoginPage <: Component {
         ], attrs: Some(HashMap<String, String>([("class", cls("login-container"))])))
     }
 
-    // 回车提交（密码框 keydown）
+    // 回车提交（用户名与密码框的 keydown）
     func onEnter(ctx: ActionContext): PatchResult {
         match (ctx.keyEvent) {
             case Some(ke) =>

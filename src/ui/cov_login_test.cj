@@ -2,7 +2,7 @@
 //
 // 原先 3.2% 行覆盖。这一页的分支集中在 busy 三态（用户名框/密码框/按钮同时切 disabled）
 // 与登录结果的四条出口：管理员成功（写会话上下文 + 跳 /admin）、非管理员被拒、
-// 密码错误、以及"没有推送通道时同步收尾"。回车提交只在密码框上挂。
+// 密码错误、以及"没有推送通道时同步收尾"。用户名与密码框都挂回车提交。
 package ystyle::cjreg.ui
 
 import cjxt.*
@@ -59,9 +59,11 @@ public class CovLoginPageTest {
         @Expect(json.contains("密码"), true)
         @Expect(json.contains("登录中..."), true)   // Loading 组件文案常驻
         @Expect(json.contains("is-required"), true)
-        // 未 busy：按钮可点、密码框挂 keydown（回车提交）
+        // 未 busy：按钮可点、用户名与密码框都挂 keydown（回车提交）
         @Expect(json.contains("\"disabled\":\"disabled\""), false)
         @Expect(json.contains("keydown"), true)
+        let keydownCount = json.split("keydown").size - 1
+        @Expect(keydownCount >= 2, true)
     }
 
     // busy 态：用户名/密码框都禁用、按钮换成「登录中...」并禁用

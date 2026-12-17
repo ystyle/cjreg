@@ -345,3 +345,17 @@ public class UserLoginFlowTest {
         @Expect(found, true)
     }
 }
+
+@Test
+public class UserLoginEnterKeyTest {
+    // 用户名与密码框都挂回车提交，且用 Input.onKeydown 挂到真正的输入元素上
+    @TestCase
+    public func testBothInputsCarryEnterKeydown(): Unit {
+        let state = makePortalState("open")
+        let page = mountLogin(state)
+        let expanded = RenderContext.expandTree(page.render(), "")
+        let json = serializeSubtree(expanded, HashMap<String, ActionHandler>())
+        @Expect(json.contains("keydown"), true)
+        @Expect(json.split("keydown").size - 1 >= 2, true)
+    }
+}

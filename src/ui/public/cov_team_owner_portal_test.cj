@@ -337,9 +337,9 @@ public class PortalOwnerPanelRenderTest {
 
 @Test
 public class PortalLinkPanelTest {
-    // owner 改组织关联：toggle 一次关联、再 toggle 取消
+    // owner 改组织关联：多选信号写选择 → 保存覆盖式落库；清空即收回
     @TestCase
-    public func testToggleTeamOrg(): Unit {
+    public func testSaveTeamOrgs(): Unit {
         let (state, owner, _, tid) = ownerPanelState(selfService: true)
         let oid = state.adminData.createOrg("acme", "", owner.id, 1000)
         let page = mountAs(state, owner)
@@ -347,16 +347,42 @@ public class PortalLinkPanelTest {
         let _ = page.openManageMembers(actx, tid, "面板团队")
         @Expect(page.linkOrgs.get().size, 0)
 
-        // 关联
-        let _ = page.toggleTeamOrg(actx, oid)
+        // 勾选组织 → 保存
+        let picked = ArrayList<String>()
+        picked.add(oid.toString())
+        page.linkOrgs.set(picked)
+        let _ = page.saveTeamOrgs(actx)
+        @Expect(page.msgOk.get(), true)
+        @Expect(page.msg.get(), "已更新关联组织（1 个）")
         @Expect(page.linkOrgs.get().size, 1)
-        @Expect(page.linkOrgs.get()[0], oid.toString())
         @Expect(state.adminData.listTeamOrganizationIds(tid).size, 1)
+        @Expect(state.adminData.listTeamOrganizationIds(tid)[0], oid)
 
-        // 再 toggle → 取消
-        let _ = page.toggleTeamOrg(actx, oid)
+        // 取消勾选 → 保存（清空即收回）
+        page.linkOrgs.set(ArrayList<String>())
+        let _ = page.saveTeamOrgs(actx)
         @Expect(page.linkOrgs.get().size, 0)
         @Expect(state.adminData.listTeamOrganizationIds(tid).size, 0)
+    }
+
+    // 非法 id 字符串按 0（无组织包哨兵）处理，与管理端保存口径一致
+    @TestCase
+    public func testSaveTeamOrgsParsesBadIdAsZero(): Unit {
+        let (state, owner, _, tid) = ownerPanelState(selfService: true)
+        let oid = state.adminData.createOrg("acme", "", owner.id, 1000)
+        let page = mountAs(state, owner)
+        let (actx, _) = portalActionCtx(state, userCtxMap(owner.id, owner.username, false))
+        let _ = page.openManageMembers(actx, tid, "面板团队")
+        let picked = ArrayList<String>()
+        picked.add("not-a-number")
+        picked.add(oid.toString())
+        page.linkOrgs.set(picked)
+        let _ = page.saveTeamOrgs(actx)
+        @Expect(page.msgOk.get(), true)
+        let ids = state.adminData.listTeamOrganizationIds(tid)
+        @Expect(ids.size, 2)
+        @Expect(ids[0], 0)
+        @Expect(ids[1], oid)
     }
 
     // owner 包关联：加（org::name 与裸名两种写法）+ 移除
@@ -415,7 +441,10 @@ public class PortalLinkPanelTest {
         let (actx, _) = portalActionCtx(state, userCtxMap(member.id, member.username, false))
         let _ = page.openManageMembers(actx, tid, "面板团队")
 
-        let _ = page.toggleTeamOrg(actx, oid)
+        let picked = ArrayList<String>()
+        picked.add(oid.toString())
+        page.linkOrgs.set(picked)
+        let _ = page.saveTeamOrgs(actx)
         @Expect(page.msgOk.get(), false)
         @Expect(state.adminData.listTeamOrganizationIds(tid).size, 0)
 
@@ -425,17 +454,21 @@ public class PortalLinkPanelTest {
         @Expect(state.adminData.listTeamPackages(tid).size, 0)
     }
 
-    // 关联区块在面板里渲染出来（组织按钮 + 包输入框）
+    // 关联区块在面板里渲染出来（可搜索组织多选 + 保存按钮 + 包输入框）
     @TestCase
     public func testLinkPanelRenders(): Unit {
         let (state, owner, _, tid) = ownerPanelState(selfService: true)
-        let _ = state.adminData.createOrg("acme", "示例组织", owner.id, 1000)
+        let oid = state.adminData.createOrg("acme", "示例组织", owner.id, 1000)
+        state.adminData.setTeamOrganizations(tid, [oid], 1000)
         let page = mountAs(state, owner)
         let (actx, _) = portalActionCtx(state, userCtxMap(owner.id, owner.username, false))
         let _ = page.openManageMembers(actx, tid, "面板团队")
         let json = renderPortal(page)
         @Expect(json.contains("关联范围"), true)
+        @Expect(json.contains("关联组织"), true)
+        @Expect(json.contains("保存组织关联"), true)
+        @Expect(json.contains("is-filterable"), true)
         @Expect(json.contains("关联该包"), true)
-        @Expect(json.contains("acme"), true)
+        @Expect(json.contains("示例组织（acme）"), true)   // 已关联项回填成多选标签
     }
 }

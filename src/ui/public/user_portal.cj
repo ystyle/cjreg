@@ -58,6 +58,7 @@ class UserPortalPage <: Component {
     var pendingRemoveName = Signal<String>("")
     // 关联管理（组织 / 包）：owner 能改关联才真正落地"加人=授予发布权"
     var linkOrgs = Signal<ArrayList<String>>(ArrayList<String>())
+    var orgSelectOpen = Signal<Bool>(false)
     var linkPkgs = Signal<ArrayList<String>>(ArrayList<String>())   // "org::name" 形式
     var linkPkgInput = Signal<String>("")
 
@@ -188,6 +189,7 @@ class UserPortalPage <: Component {
         this.manageTeamName.set(teamName)
         this.addMemberName.set("")
         this.reloadMembers()
+        this.orgSelectOpen.set(false)
         this.manageVisible.set(true)
         PatchResult.ReRender
     }
@@ -197,6 +199,7 @@ class UserPortalPage <: Component {
         this.manageTeamId.set(0)
         this.memberRows.set(ArrayList<TeamMemberResp>())
         this.linkOrgs.set(ArrayList<String>())
+        this.orgSelectOpen.set(false)
         this.linkPkgs.set(ArrayList<String>())
         PatchResult.ReRender
     }
@@ -330,8 +333,8 @@ class UserPortalPage <: Component {
         PatchResult.ReRender
     }
 
-    // 切换某个组织的关联（勾选/取消）—— 关闭组织关联等于收回该范围权限，必然影响成员有效权限
-    func toggleTeamOrg(ctx: ActionContext, orgId: Int64): PatchResult {
+    // 保存组织关联：多选控件的当前选择覆盖式写库（与管理端「组织关联」弹窗同一套语义）
+    func saveTeamOrgs(ctx: ActionContext): PatchResult {
         let teamId = this.manageTeamId.get()
         if (teamId <= 0) {
             return PatchResult.ReRender
@@ -341,20 +344,12 @@ class UserPortalPage <: Component {
             case None => return PatchResult.ReRender
         }
         let cur = ArrayList<Int64>()
-        var removed = false
         for (v in this.linkOrgs.get()) {
             let n = match (Int64.tryParse(v)) {
                 case Some(x) => x
                 case None => 0
             }
-            if (n == orgId) {
-                removed = true      // 已关联 → 这次取消
-            } else {
-                cur.add(n)
-            }
-        }
-        if (!removed) {
-            cur.add(orgId)
+            cur.add(n)
         }
         let r = setTeamOrgsChecked(st.adminData, teamId, cur.toArray(), nowMs())
         this.auditManage(st, actor, "set_team_links", teamId, r)
@@ -362,6 +357,7 @@ class UserPortalPage <: Component {
         if (r.ok) {
             this.reloadMembers()
         }
+        this.orgSelectOpen.set(false)
         PatchResult.ReRender
     }
 
@@ -697,16 +693,7 @@ class UserPortalPage <: Component {
             case None => return div()
         }
         let teamId = this.manageTeamId.get()
-        let orgChips = ArrayList<IComponent>()
-        for (o in st.adminData.listOrgs()) {
-            let linked = this.linkOrgs.get().contains(o.id.toString())
-            let label = if (o.displayName.isEmpty()) { o.name } else { "${o.name}（${o.displayName}）" }
-            let toggleH: ActionHandler = { ctx => this.toggleTeamOrg(ctx, o.id) }
-            orgChips.add(Button(if (linked) { "✓ ${label}" } else { label })
-                .size(ButtonSize.Small)
-                .kind(if (linked) { ButtonKind.Primary } else { ButtonKind.Default })
-                .onClick(toggleH))
-        }
+        let saveOrgsH: ActionHandler = { ctx => this.saveTeamOrgs(ctx) }
         let pkgRows = ArrayList<IComponent>()
         for (p in st.adminData.listTeamPackages(teamId)) {
             let orgName = p.organization
@@ -719,12 +706,13 @@ class UserPortalPage <: Component {
         }
         let addPkgH: ActionHandler = { ctx => this.addTeamPkg(ctx) }
         div([
-            if (orgChips.size == 0) {
-                div([text("当前没有可关联的组织（先在后台创建组织）")],
-                    attrs: Some(HashMap<String, String>([("class", cls("portal-hint"))])))
-            } else {
-                div(orgChips.toArray(), attrs: Some(HashMap<String, String>([("class", cls("portal-chips"))])))
-            },
+            div([text("关联组织（团队绑定的组织下所有包按团队权限授权；可搜索多选）")],
+                attrs: Some(HashMap<String, String>([("class", cls("portal-hint"))]))),
+            div([
+                div([teamOrgSelect(st.adminData, this.linkOrgs, this.orgSelectOpen)],
+                    attrs: Some(HashMap<String, String>([("class", cls("dialog-picker-grow"))]))),
+                Button("保存组织关联").size(ButtonSize.Small).kind(ButtonKind.Primary).onClick(saveOrgsH),
+            ], attrs: Some(HashMap<String, String>([("class", cls("dialog-picker-row"))]))),
             div([
                 Input().bind(this.linkPkgInput).placeholder("包名，如 acme::demo"),
                 Button("关联该包").size(ButtonSize.Small).onClick(addPkgH),

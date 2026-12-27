@@ -9,7 +9,8 @@
 #   3) docker compose up -d --build        # 或：bash scripts/docker-deploy.sh
 #
 # 基础镜像 archlinux：与宿主编译环境 glibc 一致（避免 GLIBC 符号缺失）；
-# cjreg 二进制为 --static 但仍动态依赖 liburing.so.2（badger-cj 的 io_uring 支持）与 libstdc++，
+# cjreg 二进制为 --static 但仍动态依赖 libstdc++；
+# badgercj 2.4.0 起 io_uring 走 libc syscall 直连，镜像不再需要 liburing。
 # 另装 tzdata（时区/日志）与 ca-certificates（上游回源 TLS）。
 FROM archlinux:latest
 
@@ -17,7 +18,6 @@ FROM archlinux:latest
 # （实测 CI 报 failed to prepare transaction / could not satisfy dependencies）。
 # 必须整机升级 -Syu，且 --needed 避免重复安装。
 RUN pacman -Syu --noconfirm --needed \
-        liburing \
         tzdata \
         ca-certificates \
         curl \

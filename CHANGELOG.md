@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Changed
+
+- 依赖链升级：`bstorm 2.1.3 → 2.3.0`（接入只读模式/目录锁）、`badgercj → 2.4.0`
+  （只读模式 + 目录锁 + io_uring 改 libc syscall 直连，不再需要 liburing）、`gjson 1.2.2 → 1.2.3`。
+- 删除 Linux target 的 `link-option = "-luring"`，构建不再依赖 liburing-dev。
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
